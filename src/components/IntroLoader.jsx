@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 export function useIntroSequence() {
   const [phase, setPhase] = useState(() =>
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.location.hash
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    (window.location.hash && window.location.hash !== "#home")
       ? "ready" : "loading"
   );
 
@@ -28,11 +29,21 @@ export function useIntroSequence() {
     };
   }, [phase]);
 
+  // The curtain itself signals completion. The timer is only a safety net
+  // for browsers that suppress animation events or change motion preferences.
+  const finish = useCallback(() => setPhase(current => current === "entering" ? "ready" : current), []);
   useEffect(() => {
     if (phase !== "entering") return;
-    const timer = window.setTimeout(() => setPhase("ready"), 1650);
-    return () => window.clearTimeout(timer);
-  }, [phase]);
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stopMotion = event => { if (event.matches) finish(); };
+    if (media.matches) finish();
+    const timer = window.setTimeout(finish, 1350);
+    media.addEventListener("change", stopMotion);
+    return () => {
+      window.clearTimeout(timer);
+      media.removeEventListener("change", stopMotion);
+    };
+  }, [phase, finish]);
 
   useEffect(() => {
     if (phase === "ready") return;
@@ -41,18 +52,38 @@ export function useIntroSequence() {
     return () => { document.body.style.overflow = original; };
   }, [phase]);
 
-  return phase;
+  return { phase, finish };
 }
 
-export default function IntroLoader({ phase }) {
+export default function IntroLoader({ phase, onComplete }) {
   return (
-    <div className={`intro-loader ${phase === "entering" ? "is-exiting" : ""}`} role="status" aria-label="Loading portfolio">
-      <div className="loader-center">
-        <div className="loader-equalizer" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => <span key={i} style={{ "--bar-index": i }} />)}
-        </div>
-        <span className="loader-label">HLAING MIN HAN</span>
+    <div className={`intro-loader ${phase === "entering" ? "is-exiting" : ""}`} role="status" aria-label="Loading portfolio"
+      onAnimationEnd={event => {
+        if (event.target === event.currentTarget && event.animationName === "loader-curtain") onComplete();
+      }}>
+      <div className="loader-labels" aria-hidden="true">
+        <span className="loader-label loader-label-name">HLAING MIN HAN</span>
+        <span className="loader-label loader-label-focus">DESIGN &amp; CODE</span>
+        <span className="loader-label loader-label-location">BANGKOK, THAILAND</span>
       </div>
+      <div className="loader-title" aria-hidden="true">
+        <div className="loader-word loader-word-developer">
+          {"DEVELOPER".split("").map((letter, index) => (
+            <span className="loader-letter" key={index}><span style={{
+              "--letter-index": index,
+              "--leave-index": Math.abs(index - 4),
+            }}>{letter}</span></span>
+          ))}
+        </div>
+        <div className="loader-word loader-word-driven">
+          {"DRIVEN".split("").map((letter, index) => (
+            <span className="loader-letter" key={index}><span style={{
+              "--letter-index": index,
+            }}>{letter}</span></span>
+          ))}
+        </div>
+      </div>
+      <div className="loader-sweep" aria-hidden="true" />
     </div>
   );
 }

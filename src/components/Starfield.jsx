@@ -18,7 +18,7 @@ const distantStars = Array.from({ length: 38 }, (_, i) => ({
   height: i % 9 === 0 ? 2 : 1,
 }));
 
-export default function Starfield({ paused }) {
+function Starfield({ paused }) {
   return (
     <div className={`starfield${paused ? " paused" : ""}`} aria-hidden="true">
       {distantStars.map((style, i) => <i className="distant-star" key={i} style={style} />)}
@@ -36,3 +36,5 @@ export default function Starfield({ paused }) {
     </div>
   );
 }
+
+export default React.memo(Starfield);

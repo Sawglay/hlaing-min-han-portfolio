@@ -1,10 +1,13 @@
+import CinematicScene from "./components/CinematicScene";
+import AnimatedHeading, { HeadingMotionContext } from "./components/AnimatedHeading";
 import React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Navbar from "./components/Navbar";
 import IntroLoader, { useIntroSequence } from "./components/IntroLoader";
 import ProfileCard from "./components/ProfileCard";
 import ScrollIndicator from "./components/ScrollIndicator";
 import Hero from "./components/Hero";
+import WorkPage from "./components/WorkPage";
 import Starfield from "./components/Starfield";
 import FloatingTools from "./components/FloatingTools";
 import ProjectCard from "./components/ProjectCard";
@@ -17,7 +20,27 @@ export default function App() {
   const [theme, setTheme] = useState(
     () => document.documentElement.dataset.theme || "dark",
   );
-  const phase = useIntroSequence();
+  const { phase, finish } = useIntroSequence();
+  const [hash, setHash] = useState(() => window.location.hash);
+  const isWork = hash === "#work" || hash.startsWith("#work/");
+  const previousPage = useRef(isWork);
+  useEffect(() => {
+    const update = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  useLayoutEffect(() => {
+    const changedPage = previousPage.current !== isWork;
+    previousPage.current = isWork;
+    if (hash === "#work") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.getElementById("work-title")?.focus({ preventScroll: true });
+    } else if (isWork || changedPage) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) target.scrollIntoView({ behavior: changedPage ? "instant" : "smooth", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [hash, isWork]);
   const [motionPaused, setMotionPaused] = useState(false);
   const [active, setActive] = useState("home");
   const [filter, setFilter] = useState("All");
@@ -34,6 +57,7 @@ export default function App() {
     } catch {}
   }, [theme]);
   useEffect(() => {
+    if (isWork) return;
     const reveals = new IntersectionObserver(
       (entries) =>
         entries.forEach((entry) => {
@@ -47,43 +71,107 @@ export default function App() {
     document
       .querySelectorAll(".reveal")
       .forEach((element) => reveals.observe(element));
+    const ids = ["home", "projects", "experience", "skills", "contact"];
+    const targets = ids.map(id => document.getElementById(id));
+    let activeFrame = 0, lastActive = "";
     const updateActive = () => {
-      const ids = ["home", "projects", "experience", "skills", "contact"];
+      activeFrame = 0;
       let current = ids[0];
-      for (const id of ids) {
-        if (document.getElementById(id)?.getBoundingClientRect().top <= window.innerHeight * .38) current = id;
+      for (const target of targets) {
+        if (target?.getBoundingClientRect().top <= window.innerHeight * .38) current = target.id;
       }
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8) current = "contact";
-      setActive(current);
+      if (current !== lastActive) { lastActive = current; setActive(current); }
     };
-    window.addEventListener("scroll", updateActive, { passive: true });
-    window.addEventListener("resize", updateActive);
-    updateActive();
+    const scheduleActive = () => { if (!activeFrame) activeFrame = requestAnimationFrame(updateActive); };
+    window.addEventListener("scroll", scheduleActive, { passive: true });
+    window.addEventListener("resize", scheduleActive);
+    scheduleActive();
     return () => {
       reveals.disconnect();
-      window.removeEventListener("scroll", updateActive);
-      window.removeEventListener("resize", updateActive);
+      cancelAnimationFrame(activeFrame);
+      window.removeEventListener("scroll", scheduleActive);
+      window.removeEventListener("resize", scheduleActive);
     };
-  }, []);
+  }, [isWork]);
+  // Scroll-linked cinematic entrances and departures, without pinning or
+  // intercepting scrolling. Measure layout offsets, not transformed bounds.
+  useEffect(() => {
+    if (isWork || phase !== "ready") return;
+    const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sections=Array.from(document.querySelectorAll("#main > section.reveal"));
+    const selector=".filter-tabs, .projects-list > .project-row, .experience-list > article, .skills-grid > .skill, .section-intro, .about-section > p, .interest-tags, .contact-section > form";
+    let items=[], geometry=[], raf=0, dirty=true, disposed=false;
+    const previous=new Map();
+    const clamp=n=>Math.max(0,Math.min(1,n));
+    const ease=n=>{const t=clamp(n);return t*t*(3-2*t);};
+    function yOf(node){let y=0;for(let el=node;el;el=el.offsetParent)y+=el.offsetTop;return y;}
+    function update(){
+      raf=0;
+      const vh=window.innerHeight, top=window.scrollY;
+      if(dirty){
+        geometry=items.map(el=>({el,absoluteY:yOf(el),h:el.offsetHeight}));
+        dirty=false;
+      }
+      const reduced=media.matches;
+      for(const {el,absoluteY,h} of geometry){
+        const y=absoluteY-top;
+        const enter=(reduced?1:ease((vh*.95-y)/(vh*.42))).toFixed(4);
+        const leave=(reduced?0:ease((vh*.13-y-h)/(vh*.28))).toFixed(4);
+        const key=enter+"/"+leave;
+        if(previous.get(el)===key)continue;
+        previous.set(el,key);
+        el.style.setProperty("--cinema-enter",enter);
+        el.style.setProperty("--cinema-leave",leave);
+      }
+    }
+    function schedule(){if(!disposed&&!raf)raf=requestAnimationFrame(update);}
+    function invalidate(){dirty=true;schedule();}
+    function collect(){
+      sections.forEach(section=>section.classList.add("cinema-section"));
+      items=sections.flatMap(section=>Array.from(section.querySelectorAll(selector)));
+      items.forEach(el=>el.classList.add("cinema-item"));
+      schedule();
+    }
+    collect();
+    const resize = "ResizeObserver" in window ? new ResizeObserver(invalidate) : null;
+    [document.getElementById("main"),...sections,...items].filter(Boolean).forEach(el=>resize?.observe(el));
+    document.fonts?.ready.then(invalidate);
+    window.addEventListener("scroll",schedule,{passive:true});
+    window.addEventListener("resize",invalidate);
+    media.addEventListener("change",schedule);
+    return ()=>{
+      disposed=true;
+      resize?.disconnect();
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll",schedule);
+      window.removeEventListener("resize",invalidate);
+      media.removeEventListener("change",schedule);
+      sections.forEach(section=>section.classList.remove("cinema-section"));
+      items.forEach(el=>{el.classList.remove("cinema-item");el.style.removeProperty("--cinema-enter");el.style.removeProperty("--cinema-leave");});
+    };
+  }, [isWork,phase,filter]);
   // Follow the visitor's actual scroll position after the opening sequence.
   useEffect(() => {
-    if (phase !== "ready") return;
+    if (phase !== "ready" || isWork) return;
     const hero = document.getElementById("home");
     if (!hero) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
-    let start = 0;
+    let start = 0, lastProgress = "";
     function update() {
       frame = 0;
       const progress = media.matches ? 0 : Math.min(1, Math.max(0,
         (window.scrollY - start) / Math.max(360, window.innerHeight * .8)));
-      hero.style.setProperty("--scroll-depth", progress.toFixed(4));
+      const key = progress.toFixed(4);
+      if(key !== lastProgress){lastProgress=key;hero.style.setProperty("--scroll-depth", key);}
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
     }
     function measure() {
       hero.style.setProperty("--scroll-depth", "0");
+      lastProgress = "";
       start = Math.max(0, hero.getBoundingClientRect().top + window.scrollY - 150);
       schedule();
     }
@@ -98,37 +186,41 @@ export default function App() {
       media.removeEventListener("change", schedule);
       hero.style.removeProperty("--scroll-depth");
     };
-  }, [phase]);
+  }, [phase, isWork]);
   return (
     <>
-      {phase !== "ready" && <IntroLoader phase={phase} />}
-      <div className={`portfolio-stage intro-${phase}`} inert={phase === "loading"}>
-      <Starfield paused={motionPaused} />
+      {phase !== "ready" && <IntroLoader phase={phase} onComplete={finish} />}
+      <HeadingMotionContext.Provider value={phase === "ready"}>
+      <div className={`portfolio-stage intro-${phase}`} inert={phase !== "ready"}>
+      <Starfield paused={motionPaused || phase !== "ready"} />
       <FloatingTools motionPaused={motionPaused} setMotionPaused={setMotionPaused} />
-      <a className="skip-link" href="#main">
+      <a className="skip-link" href={isWork ? "#work" : "#main"} onClick={isWork ? (event) => { event.preventDefault(); document.getElementById("work-title")?.focus(); } : undefined}>
         Skip to content
       </a>
       <Navbar
         theme={theme}
-        active={active}
+        active={isWork ? "projects" : active}
         toggleTheme={() =>
           setTheme((current) => (current === "dark" ? "light" : "dark"))
         }
       />
+      {isWork ? <WorkPage /> : <>
       <ScrollIndicator active={active} />
       <div className="page-layout">
         <ProfileCard />
         <main id="main">
           <Hero />
           <section id="projects" className="section reveal">
+            <CinematicScene>
             <div className="section-label">
               A FEW THINGS I'VE BEEN WORKING ON
             </div>
-            <h2 className="section-heading">
+            <AnimatedHeading as="h2" className="section-heading">
               SELECTED
               <br />
               <span className="muted-title">PROJECTS.</span>
-            </h2>
+            </AnimatedHeading>
+            </CinematicScene>
             <div className="filter-tabs" aria-label="Filter projects">
               {["All", "Web Development", "AI & Data"].map((value) => (
                 <button
@@ -156,12 +248,14 @@ export default function App() {
             </div>
           </section>
           <section id="experience" className="section reveal">
+            <CinematicScene>
             <div className="section-label">MY JOURNEY SO FAR</div>
-            <h2 className="section-heading">
+            <AnimatedHeading as="h2" className="section-heading">
               ALWAYS
               <br />
               <span className="muted-title">BUILDING.</span>
-            </h2>
+            </AnimatedHeading>
+            </CinematicScene>
             <div className="experience-list">
               <article>
                 <div className="experience-meta">
@@ -203,12 +297,14 @@ export default function App() {
           </section>
           <Skills />
           <section className="section reveal about-section">
+            <CinematicScene>
             <div className="section-label">A LITTLE MORE HUMAN</div>
-            <h2 className="section-heading">
+            <AnimatedHeading as="h2" className="section-heading">
               BEYOND
               <br />
               <span className="muted-title">THE CODE.</span>
-            </h2>
+            </AnimatedHeading>
+            </CinematicScene>
             <p>
               Originally from Myanmar, now learning and creating in Bangkok. I
               enjoy the space where design and engineering meet — making
@@ -232,7 +328,9 @@ export default function App() {
       {selected && (
         <ProjectModal project={selected} returnFocus={projectTrigger.current} onClose={() => setSelected(null)} />
       )}
+      </>}
       </div>
+      </HeadingMotionContext.Provider>
     </>
   );
 }

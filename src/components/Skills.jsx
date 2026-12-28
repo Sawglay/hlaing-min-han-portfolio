@@ -1,3 +1,5 @@
+import CinematicScene from "./CinematicScene";
+import AnimatedHeading from "./AnimatedHeading";
 import React from "react";
 import Icon from "./Icon";
 const skills = [
@@ -11,11 +13,13 @@ const skills = [
 export default function Skills() {
   return (
     <section id="skills" className="section reveal">
-      <div className="section-label">MY EVERYDAY TOOLKIT</div>
-      <h2 className="section-heading">
+      <CinematicScene>
+            <div className="section-label">MY EVERYDAY TOOLKIT</div>
+      <AnimatedHeading as="h2" className="section-heading">
         SKILLS &<br />
         <span className="muted-title">TOOLS.</span>
-      </h2>
+      </AnimatedHeading>
+            </CinematicScene>
       <p className="section-intro">
         The tools I use to connect good ideas with thoughtful execution.
       </p>

@@ -1,18 +1,21 @@
+import AnimatedHeading from "./AnimatedHeading";
+import FractalGlass from "./FractalGlass";
 import React from "react";
 import Icon from "./Icon";
 export default function Hero() {
   return (
     <section id="home" className="hero section">
+      <FractalGlass variant="intro" />
       <div className="eyebrow">
         <span className="tiny-star">✳</span> DEVELOPER · DESIGNER · CURIOUS MIND
       </div>
-      <h1>
+      <AnimatedHeading as="h1">
         FULLSTACK
         <br />
         <span className="muted-title">
           DEVELOPER<span className="accent-dot">.</span>
         </span>
-      </h1>
+      </AnimatedHeading>
       <p className="hero-description">
         I build things that <span>look good</span>
         <br className="desktop-break" /> and work even better.
@@ -22,7 +25,7 @@ export default function Hero() {
         thoughtful design, and a growing interest in AI.
       </p>
       <div className="hero-actions">
-        <a className="button primary" href="#projects">
+        <a className="button primary" href="#work">
           Explore my work <Icon name="folder" size={17} />
         </a>
         <a className="text-link" href="#contact">

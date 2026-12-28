@@ -1,3 +1,5 @@
+import CinematicScene from "./CinematicScene";
+import AnimatedHeading from "./AnimatedHeading";
 import React from "react";
 import { useState } from "react";
 import { profile } from "../data/profile";
@@ -28,12 +30,14 @@ export default function ContactForm() {
   }
   return (
     <section id="contact" className="section reveal contact-section">
-      <div className="section-label">GOOD THINGS START WITH A CONVERSATION</div>
-      <h2 className="section-heading">
+      <CinematicScene>
+            <div className="section-label">GOOD THINGS START WITH A CONVERSATION</div>
+      <AnimatedHeading as="h2" className="section-heading">
         LET'S BUILD
         <br />
         <span className="muted-title">SOMETHING.</span>
-      </h2>
+      </AnimatedHeading>
+            </CinematicScene>
       <p className="section-intro">
         A project, an opportunity, or just a hello.
         <br />

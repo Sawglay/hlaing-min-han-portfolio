@@ -1,31 +1,53 @@
 import CinematicScene from "./components/CinematicScene";
 import AnimatedHeading, { HeadingMotionContext } from "./components/AnimatedHeading";
 import React from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Navbar from "./components/Navbar";
 import IntroLoader, { useIntroSequence } from "./components/IntroLoader";
 import ProfileCard from "./components/ProfileCard";
 import ScrollIndicator from "./components/ScrollIndicator";
 import Hero from "./components/Hero";
 import WorkPage from "./components/WorkPage";
+import WorkScrollFlight from "./components/WorkScrollFlight";
+import useTitleScrollZoom from "./components/useTitleScrollZoom";
 import Starfield from "./components/Starfield";
 import FloatingTools from "./components/FloatingTools";
 import ProjectCard from "./components/ProjectCard";
 import ProjectModal from "./components/ProjectModal";
 import Skills from "./components/Skills";
+import CareerTimeline from "./components/CareerTimeline";
 import ContactForm from "./components/ContactForm";
 import Footer from "./components/Footer";
 import { projects } from "./data/projects";
 export default function App() {
   const [theme, setTheme] = useState(
-    () => document.documentElement.dataset.theme || "dark",
+    () => document.documentElement.dataset.theme || "light",
   );
   const { phase, finish } = useIntroSequence();
   const [hash, setHash] = useState(() => window.location.hash);
   const isWork = hash === "#work" || hash.startsWith("#work/");
   const previousPage = useRef(isWork);
+  const [flight, setFlight] = useState(null);
+  const departing = !!flight;
+  const homeLayout = useRef(null);
+  const completeFlight = useCallback(() => {
+    if (window.location.hash !== "#work") window.history.pushState(null, "", "#work");
+    setHash("#work");
+    setFlight(null);
+  }, []);
+  function openWork(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || motionPaused) return;
+    event.preventDefault();
+    if (departing) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const layout = homeLayout.current.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    setFlight({x,y, width:rect.width, height:rect.height, layoutX:x-layout.left, layoutY:y-layout.top});
+  }
   useEffect(() => {
-    const update = () => setHash(window.location.hash);
+    const update = () => { setFlight(null); setHash(window.location.hash); };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -45,6 +67,7 @@ export default function App() {
   const [active, setActive] = useState("home");
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState(null);
+  useTitleScrollZoom(phase === "ready" && !motionPaused, isWork, filter);
   const projectTrigger = useRef(null);
   function openProject(project, trigger) {
     projectTrigger.current = trigger;
@@ -53,7 +76,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem("portfolio-theme", theme);
+      localStorage.setItem("portfolio-theme-v2", theme)
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#141413" : "#ffffff");;
     } catch {}
   }, [theme]);
   useEffect(() => {
@@ -71,7 +95,7 @@ export default function App() {
     document
       .querySelectorAll(".reveal")
       .forEach((element) => reveals.observe(element));
-    const ids = ["home", "projects", "experience", "skills", "contact"];
+    const ids = ["home", "projects", "experience", "education", "skills", "contact"];
     const targets = ids.map(id => document.getElementById(id));
     let activeFrame = 0, lastActive = "";
     const updateActive = () => {
@@ -100,7 +124,7 @@ export default function App() {
     if (isWork || phase !== "ready") return;
     const media=window.matchMedia("(prefers-reduced-motion: reduce)");
     const sections=Array.from(document.querySelectorAll("#main > section.reveal"));
-    const selector=".filter-tabs, .projects-list > .project-row, .experience-list > article, .skills-grid > .skill, .section-intro, .about-section > p, .interest-tags, .contact-section > form";
+    const selector=".filter-tabs, .projects-list > .project-row, .skills-grid > .skill, .section-intro, .about-section > p, .interest-tags, .contact-section > form";
     let items=[], geometry=[], raf=0, dirty=true, disposed=false;
     const previous=new Map();
     const clamp=n=>Math.max(0,Math.min(1,n));
@@ -190,7 +214,7 @@ export default function App() {
   return (
     <>
       {phase !== "ready" && <IntroLoader phase={phase} onComplete={finish} />}
-      <HeadingMotionContext.Provider value={phase === "ready"}>
+      <HeadingMotionContext.Provider value={phase === "ready" && !departing}>
       <div className={`portfolio-stage intro-${phase}`} inert={phase !== "ready"}>
       <Starfield paused={motionPaused || phase !== "ready"} />
       <FloatingTools motionPaused={motionPaused} setMotionPaused={setMotionPaused} />
@@ -204,17 +228,14 @@ export default function App() {
           setTheme((current) => (current === "dark" ? "light" : "dark"))
         }
       />
-      {isWork ? <WorkPage /> : <>
+      {!isWork && <>
       <ScrollIndicator active={active} />
-      <div className="page-layout">
-        <ProfileCard />
+      <div ref={homeLayout} className="page-layout" inert={departing}>
+        <ProfileCard animate={phase === "ready" && !motionPaused && !departing} />
         <main id="main">
-          <Hero />
+          <Hero onExplore={openWork} departing={departing} />
           <section id="projects" className="section reveal">
             <CinematicScene>
-            <div className="section-label">
-              A FEW THINGS I'VE BEEN WORKING ON
-            </div>
             <AnimatedHeading as="h2" className="section-heading">
               SELECTED
               <br />
@@ -247,58 +268,10 @@ export default function App() {
                 ))}
             </div>
           </section>
-          <section id="experience" className="section reveal">
-            <CinematicScene>
-            <div className="section-label">MY JOURNEY SO FAR</div>
-            <AnimatedHeading as="h2" className="section-heading">
-              ALWAYS
-              <br />
-              <span className="muted-title">BUILDING.</span>
-            </AnimatedHeading>
-            </CinematicScene>
-            <div className="experience-list">
-              <article>
-                <div className="experience-meta">
-                  <span>EDUCATION</span>
-                  <span>BANGKOK, THAILAND</span>
-                </div>
-                <h3>Computer Science</h3>
-                <p className="experience-place">
-                  La Trobe University
-                </p>
-                <p>
-                  Studying software development, data, and AI.
-                </p>
-              </article>
-              <article>
-                <div className="experience-meta">
-                  <span>Current</span>
-                  <span>REMOTE</span>
-                </div>
-                <h3>Visual Designer</h3>
-                <p>
-                  Creating visual content and digital designs, with an eye for
-                  clear layouts, strong typography, and the details that bring a
-                  brand to life.
-                </p>
-              </article>
-              <article>
-                <div className="experience-meta">
-                  <span>PREVIOUS EXPERIENCE</span>
-                  <span>MYANMAR</span>
-                </div>
-                <h3>E-commerce Assistant</h3>
-                <p>
-                  Almost two years working across product management, UI-UX design,
-                  quality assurance, and seasonal visual design.
-                </p>
-              </article>
-            </div>
-          </section>
+          <CareerTimeline />
           <Skills />
           <section className="section reveal about-section">
             <CinematicScene>
-            <div className="section-label">A LITTLE MORE HUMAN</div>
             <AnimatedHeading as="h2" className="section-heading">
               BEYOND
               <br />
@@ -329,6 +302,7 @@ export default function App() {
         <ProjectModal project={selected} returnFocus={projectTrigger.current} onClose={() => setSelected(null)} />
       )}
       </>}
+      {(isWork || departing) && <WorkScrollFlight flight={flight} homeLayout={homeLayout} onComplete={completeFlight}><WorkPage /></WorkScrollFlight>}
       </div>
       </HeadingMotionContext.Provider>
     </>

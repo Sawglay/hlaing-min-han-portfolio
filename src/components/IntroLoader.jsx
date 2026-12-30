@@ -11,20 +11,15 @@ export function useIntroSequence() {
     if (phase !== "loading") return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     let cancelled = false;
-    let minimum, maximum;
     const start = () => { if (!cancelled) setPhase("entering"); };
     const stopMotion = (event) => { if (event.matches) setPhase("ready"); };
     media.addEventListener("change", stopMotion);
-    // Allow the typography to settle, with a strict upper time limit.
-    Promise.all([
-      new Promise(resolve => { minimum = window.setTimeout(resolve, 2850); }),
-      document.fonts?.ready ?? Promise.resolve(),
-    ]).then(start, start);
-    maximum = window.setTimeout(start, 3600);
+    // Fixed 3.22s typographic sequence + 0.78s curtain = 4 seconds.
+    // The font fallback is readable while fonts finish loading.
+    const minimum = window.setTimeout(start, 3220);
     return () => {
       cancelled = true;
       window.clearTimeout(minimum);
-      window.clearTimeout(maximum);
       media.removeEventListener("change", stopMotion);
     };
   }, [phase]);
@@ -37,7 +32,7 @@ export function useIntroSequence() {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const stopMotion = event => { if (event.matches) finish(); };
     if (media.matches) finish();
-    const timer = window.setTimeout(finish, 1350);
+    const timer = window.setTimeout(finish, 1000);
     media.addEventListener("change", stopMotion);
     return () => {
       window.clearTimeout(timer);
@@ -67,23 +62,10 @@ export default function IntroLoader({ phase, onComplete }) {
         <span className="loader-label loader-label-location">BANGKOK, THAILAND</span>
       </div>
       <div className="loader-title" aria-hidden="true">
-        <div className="loader-word loader-word-developer">
-          {"DEVELOPER".split("").map((letter, index) => (
-            <span className="loader-letter" key={index}><span style={{
-              "--letter-index": index,
-              "--leave-index": Math.abs(index - 4),
-            }}>{letter}</span></span>
-          ))}
-        </div>
-        <div className="loader-word loader-word-driven">
-          {"DRIVEN".split("").map((letter, index) => (
-            <span className="loader-letter" key={index}><span style={{
-              "--letter-index": index,
-            }}>{letter}</span></span>
-          ))}
-        </div>
+        <div className="loader-word loader-word-developer"><span>DEVELOPER</span></div>
+        <div className="loader-word loader-word-driven"><span>DRIVEN</span></div>
       </div>
-      <div className="loader-sweep" aria-hidden="true" />
+      <div className="loader-water" aria-hidden="true"><i/><i/></div>
     </div>
   );
 }

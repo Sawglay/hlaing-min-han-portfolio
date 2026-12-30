@@ -14,15 +14,11 @@ export default function Skills() {
   return (
     <section id="skills" className="section reveal">
       <CinematicScene>
-            <div className="section-label">MY EVERYDAY TOOLKIT</div>
       <AnimatedHeading as="h2" className="section-heading">
         SKILLS &<br />
         <span className="muted-title">TOOLS.</span>
       </AnimatedHeading>
             </CinematicScene>
-      <p className="section-intro">
-        The tools I use to connect good ideas with thoughtful execution.
-      </p>
       <div className="skills-grid">
         {skills.map(([icon, name, detail, initials]) => (
           <div className="skill" key={name}>
@@ -31,7 +27,6 @@ export default function Skills() {
             </span>
             <div>
               <h3>{name}</h3>
-              <p>{detail}</p>
             </div>
           </div>
         ))}

@@ -31,7 +31,6 @@ export default function ContactForm() {
   return (
     <section id="contact" className="section reveal contact-section">
       <CinematicScene>
-            <div className="section-label">GOOD THINGS START WITH A CONVERSATION</div>
       <AnimatedHeading as="h2" className="section-heading">
         LET'S BUILD
         <br />

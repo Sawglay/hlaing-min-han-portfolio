@@ -4,6 +4,7 @@ const links = [
   ["home", "Home", "home"],
   ["folder", "Projects", "projects"],
   ["briefcase", "Experience", "experience"],
+  ["graduation", "Education", "education"],
   ["wrench", "Skills", "skills"],
   ["mail", "Contact", "contact"],
 ];
